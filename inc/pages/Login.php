@@ -51,13 +51,11 @@ class Login {
 	public function DoGetData() {
 		$ret = [];
 		try {
-			if (WrongPasswords::LimitReached()) {
-				throw new Exception('There were too many wrong passwords from your network. Please try again in an hour.');
-			}
+			$attempt = WrongPasswords::BeginAttempt($_POST['u'], md5($_POST['p']));
 			if (!PasswordHelper::CheckPass($_POST['u'], $_POST['p'], false)) {
-				WrongPasswords::Add($_POST['u'], md5($_POST['p']));
 				throw new Exception('Wrong username or password.');
 			}
+			$attempt->Succeeded();
 			$us = $GLOBALS['db']->fetch('
 				SELECT id, password_md5, username, country
 				FROM users
