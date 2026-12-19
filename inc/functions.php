@@ -16,6 +16,7 @@ require_once $df . '/PrivilegesEnum.php';
 // Helpers
 require_once $df . '/helpers/PasswordHelper.php';
 require_once $df . '/helpers/URL.php';
+require_once $df . '/helpers/WrongPasswords.php';
 // Controller system v2
 require_once $df . '/pages/Login.php';
 require_once $df . '/pages/Clans.php';
