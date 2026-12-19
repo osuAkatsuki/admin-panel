@@ -1410,6 +1410,24 @@ function isRestricted($userID = -1)
 	return (!hasPrivilege(Privileges::UserPublic, $userID) && hasPrivilege(Privileges::UserNormal, $userID));
 }
 
+/*
+ * currentUserCanGrantPrivileges
+ * Returns true if the logged in user has every bit of $privileges themselves.
+ * AdminCaker may grant everything.
+ * Bits that describe the account's state rather than staff rights never count.
+ *
+ * @param (int) ($privileges) Privileges to check.
+ * @return (bool)
+ */
+function currentUserCanGrantPrivileges($privileges)
+{
+	if (hasPrivilege(Privileges::AdminCaker)) {
+		return true;
+	}
+	$accountState = Privileges::UserPublic | Privileges::UserNormal | Privileges::UserPendingVerification;
+	return ((int)$privileges & ~(int)getUserPrivileges($_SESSION["userid"]) & ~$accountState) === 0;
+}
+
 function isBanned($userID = -1)
 {
 	return (!hasPrivilege(Privileges::UserPublic, $userID) && !hasPrivilege(Privileges::UserNormal, $userID));

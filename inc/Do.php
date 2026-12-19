@@ -148,6 +148,10 @@ class D
 				if ($privileges === false) {
 					throw new Exception('Invalid privilege value');
 				}
+				$addedPrivileges = (int)$privileges & ~(int)$oldData["privileges"];
+				if (!currentUserCanGrantPrivileges($addedPrivileges)) {
+					throw new Exception("You can't give privileges that you don't have yourself");
+				}
 			}
 
 			// Check if silence end has changed. if so, we have to kick the client
@@ -966,9 +970,18 @@ class D
 			// Args check
 			if (!isset($_POST["id"]) || !isset($_POST["n"]) || !isset($_POST["priv"]) || !isset($_POST["c"]))
 				throw new Exception("DON'T YOU TRYYYY!!");
+			$privileges = filter_input(INPUT_POST, 'priv', FILTER_VALIDATE_INT, [
+				'options' => ['min_range' => 0, 'max_range' => 2147483647],
+			]);
+			if ($privileges === false) {
+				throw new Exception('Invalid privilege value');
+			}
 
 			if ($_POST["id"] == 0) {
 				// New group
+				if (!currentUserCanGrantPrivileges($privileges)) {
+					throw new Exception("You can't give privileges that you don't have yourself");
+				}
 				// Make sure name is unique
 				$other = $GLOBALS["db"]->fetch("SELECT id FROM privileges_groups WHERE name = ?", [$_POST["n"]]);
 				if ($other) {
@@ -976,7 +989,7 @@ class D
 				}
 
 				// Insert new group
-				$GLOBALS["db"]->execute("INSERT INTO privileges_groups (id, name, privileges, color) VALUES (NULL, ?, ?, ?)", [$_POST["n"], $_POST["priv"], $_POST["c"]]);
+				$GLOBALS["db"]->execute("INSERT INTO privileges_groups (id, name, privileges, color) VALUES (NULL, ?, ?, ?)", [$_POST["n"], $privileges, $_POST["c"]]);
 			} else {
 				// Get old privileges and make sure group exists
 				$oldPriv = $GLOBALS["db"]->fetch("SELECT privileges FROM privileges_groups WHERE id = ? LIMIT 1", [$_POST["id"]]);
@@ -984,13 +997,17 @@ class D
 					throw new Exception("That privilege group doesn't exist");
 				}
 				$oldPriv = current($oldPriv);
+				// Only someone with all of the group's privileges, before and after, may change it
+				if (!currentUserCanGrantPrivileges((int)$oldPriv | $privileges)) {
+					throw new Exception("You can only change a group if you have all of its privileges yourself");
+				}
 				// Update existing group
-				$GLOBALS["db"]->execute("UPDATE privileges_groups SET name = ?, privileges = ?, color = ? WHERE id = ? LIMIT 1", [$_POST["n"], $_POST["priv"], $_POST["c"], $_POST["id"]]);
+				$GLOBALS["db"]->execute("UPDATE privileges_groups SET name = ?, privileges = ?, color = ? WHERE id = ? LIMIT 1", [$_POST["n"], $privileges, $_POST["c"], $_POST["id"]]);
 				// Keep subscription benefits when changing the underlying role.
 				$rolePrivileges = $oldPriv & ~Privileges::UserSubscription;
 				$users = $GLOBALS["db"]->fetchAll("SELECT id FROM users WHERE privileges = ? OR privileges = ? OR (privileges = ? AND ? > 3)", [$oldPriv, $oldPriv | Privileges::UserSubscription, $rolePrivileges, $rolePrivileges]);
 				foreach ($users as $user) {
-					$GLOBALS["db"]->execute("UPDATE users SET privileges = (privileges & ~?) | ? WHERE id = ? LIMIT 1", [$rolePrivileges, $_POST["priv"], $user["id"]]);
+					$GLOBALS["db"]->execute("UPDATE users SET privileges = (privileges & ~?) | ? WHERE id = ? LIMIT 1", [$rolePrivileges, $privileges, $user["id"]]);
 				}
 			}
 
