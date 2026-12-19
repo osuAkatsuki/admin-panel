@@ -53,6 +53,7 @@ class Login {
 		try {
 			$attempt = WrongPasswords::BeginAttempt($_POST['u'], md5($_POST['p']));
 			if (!PasswordHelper::CheckPass($_POST['u'], $_POST['p'], false)) {
+				$attempt->Failed();
 				throw new Exception('Wrong username or password.');
 			}
 			$attempt->Succeeded();
