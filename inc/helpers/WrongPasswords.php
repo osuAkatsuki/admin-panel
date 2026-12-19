@@ -26,14 +26,19 @@ class WrongPasswords
 		$user = $GLOBALS["db"]->fetch("SELECT id FROM users WHERE username_safe = ?", [safeUsername($username)]);
 		$userId = $user ? (int) $user["id"] : null;
 
-		$attempt = new self();
-		$attempt->fingerprint = self::Fingerprint($userId ?? safeUsername($username), $passwordMd5);
-		$fromAddress = $attempt->Count(self::AddressKey(self::Address()));
-		$forAccount = $userId === null ? 0 : $attempt->Count(self::AccountKey($userId));
+		$account = $userId ?? "unknown:" . self::ShortMd5(safeUsername($username));
 
-		$overALimit = $fromAddress > self::LIMIT_PER_ADDRESS || $forAccount > self::LIMIT_PER_ACCOUNT;
-		$mayGoOn = !$overALimit
+		$attempt = new self();
+		$attempt->fingerprint = self::ShortMd5($account . ":" . $passwordMd5);
+
+		// The account comes second, so that a refused address never touches its count
+		$fromAddress = $attempt->Count("akatsuki:wrong_passwords:address:" . self::Network(self::Address()));
+		$mayGoOn = $fromAddress <= self::LIMIT_PER_ADDRESS
 			|| ($fromAddress <= self::LIMIT_PER_KNOWN_ADDRESS && self::IsKnownAddress($userId));
+		if ($mayGoOn) {
+			$mayGoOn = $attempt->Count("akatsuki:wrong_passwords:account:" . $account) <= self::LIMIT_PER_ACCOUNT
+				|| self::IsKnownAddress($userId);
+		}
 		if (!$mayGoOn) {
 			$attempt->Succeeded();
 			throw new Exception("There were too many wrong passwords. Please try again in an hour.");
@@ -78,20 +83,10 @@ class WrongPasswords
 		return $_SERVER["HTTP_CF_CONNECTING_IP"] ?? getIP();
 	}
 
-	public static function AddressKey($ip)
-	{
-		return "akatsuki:wrong_passwords:address:" . self::Network($ip);
-	}
-
-	public static function AccountKey($userId)
-	{
-		return "akatsuki:wrong_passwords:account:" . $userId;
-	}
-
 	// Long enough that nobody can choose guesses that count as one
-	public static function Fingerprint($account, $passwordMd5)
+	private static function ShortMd5($value)
 	{
-		return substr(md5($account . ":" . $passwordMd5), 0, 16);
+		return substr(md5($value), 0, 16);
 	}
 
 	// An IPv6 network counts as one address, because one customer gets all of it
