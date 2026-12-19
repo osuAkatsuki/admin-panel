@@ -51,9 +51,11 @@ class Login {
 	public function DoGetData() {
 		$ret = [];
 		try {
+			$attempt = WrongPasswords::BeginAttempt($_POST['u'], md5($_POST['p']));
 			if (!PasswordHelper::CheckPass($_POST['u'], $_POST['p'], false)) {
 				throw new Exception('Wrong username or password.');
 			}
+			$attempt->Succeeded();
 			$us = $GLOBALS['db']->fetch('
 				SELECT id, password_md5, username, country
 				FROM users
