@@ -14,6 +14,7 @@ class WrongPasswords
 	const LIMIT_PER_KNOWN_ADDRESS = 100;
 	const WINDOW_SECONDS = 3600;
 
+	private $userId;
 	private $addedTo = [];
 	private $fingerprint;
 
@@ -29,6 +30,7 @@ class WrongPasswords
 		$account = $userId ?? "unknown:" . self::ShortMd5(safeUsername($username));
 
 		$attempt = new self();
+		$attempt->userId = $userId;
 		$attempt->fingerprint = self::ShortMd5($account . ":" . $passwordMd5);
 
 		// The account comes second, so that a refused address never touches its count
@@ -40,10 +42,35 @@ class WrongPasswords
 				|| self::IsKnownAddress($userId);
 		}
 		if (!$mayGoOn) {
+			$attempt->Log(true);
 			$attempt->Succeeded();
 			throw new Exception("There were too many wrong passwords. Please try again in an hour.");
 		}
 		return $attempt;
+	}
+
+	/**
+	 * Logs a wrong password. The same one is only logged once an hour.
+	 */
+	public function Failed()
+	{
+		if ($this->addedTo) {
+			$this->Log(false);
+		}
+	}
+
+	// Never includes what was entered, because people sometimes type their password into the
+	// wrong field. Lines with this event are kept for a shorter time than others, because of
+	// the address (see config/loki in hetzner-infra).
+	private function Log($refused)
+	{
+		error_log(json_encode(array_filter([
+			"message" => "Failed login",
+			"event" => "failed_login",
+			"ip" => self::Address(),
+			"user_id" => $this->userId,
+			"refused" => $refused,
+		], fn($value) => $value !== null)));
 	}
 
 	public function Succeeded()
