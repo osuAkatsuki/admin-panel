@@ -3743,43 +3743,35 @@ class P
 		// Get filter parameters
 		$filter = isset($_GET['filter']) ? $_GET['filter'] : 'all';
 
-		// Build query based on filter
-		$havingClause = '';
-		if ($filter == 'approved') {
-			$havingClause = 'AND CASE WHEN sd.id IS NOT NULL THEN 1 ELSE 0 END = 1';
-		} elseif ($filter == 'unapproved') {
-			$havingClause = 'AND CASE WHEN sd.id IS NOT NULL THEN 1 ELSE 0 END = 0';
-		}
-
-		// Fetch all hardware entries with multiple users
-		// Group first (using composite index), then join to avoid sorting 6.56M rows
-		$multiUserHardware = $GLOBALS["db"]->fetchAll("
-			WITH hw_grouped AS (
-				SELECT mac, unique_id, disk_id,
-				       COUNT(DISTINCT userid) AS user_count
-				FROM hw_user
-				GROUP BY mac, unique_id, disk_id
-				HAVING COUNT(DISTINCT userid) > 1
-			)
-			 SELECT
-				hw_grouped.mac,
-				hw_grouped.unique_id,
-				hw_grouped.disk_id,
-				hw_grouped.user_count,
-				CASE WHEN sd.id IS NOT NULL THEN 1 ELSE 0 END AS is_shared_device,
+		// All hardware entries with multiple users. This reads the whole of hw_user, so everything
+		// the page shows comes from this one query.
+		$devices = $GLOBALS["db"]->fetchAll("
+			SELECT
+				hw_grouped.*,
+				sd.id IS NOT NULL AS is_shared_device,
 				sd.approved_by_admin_id,
 				sd.approved_at,
 				sd.approval_reason
-			FROM hw_grouped
-			LEFT JOIN shared_devices sd
-				ON hw_grouped.mac = sd.mac
-				AND hw_grouped.unique_id = sd.unique_id
-				AND hw_grouped.disk_id = sd.disk_id
-			WHERE 1=1
-			$havingClause
+			FROM (
+				SELECT mac, unique_id, disk_id, COUNT(DISTINCT userid) AS user_count
+				FROM hw_user
+				GROUP BY mac, unique_id, disk_id
+				HAVING user_count > 1
+			) hw_grouped
+			LEFT JOIN shared_devices sd USING (mac, unique_id, disk_id)
 			ORDER BY user_count DESC, is_shared_device ASC
-			LIMIT 200
 		");
+		$approved = array_filter($devices, fn($hw) => $hw['is_shared_device'] == 1);
+		$totalMultiUser = count($devices);
+		$approvedCount = count($approved);
+
+		$filtered = $devices;
+		if ($filter == 'approved') {
+			$filtered = $approved;
+		} elseif ($filter == 'unapproved') {
+			$filtered = array_diff_key($devices, $approved);
+		}
+		$multiUserHardware = array_slice($filtered, 0, 200);
 
 		// Print page
 		echo '<div id="wrapper">';
@@ -3809,25 +3801,6 @@ class P
 		echo '</p>';
 
 		// Stats panels
-		$totalMultiUser = current($GLOBALS['db']->fetch("
-			SELECT COUNT(*) FROM (
-				SELECT hw.mac, hw.unique_id, hw.disk_id
-				FROM hw_user hw
-				GROUP BY hw.mac, hw.unique_id, hw.disk_id
-				HAVING COUNT(DISTINCT hw.userid) > 1
-			) AS subquery
-		"));
-
-		$approvedCount = current($GLOBALS['db']->fetch("
-			SELECT COUNT(*) FROM (
-				SELECT hw.mac, hw.unique_id, hw.disk_id
-				FROM hw_user hw
-				INNER JOIN shared_devices sd ON hw.mac = sd.mac AND hw.unique_id = sd.unique_id AND hw.disk_id = sd.disk_id
-				GROUP BY hw.mac, hw.unique_id, hw.disk_id
-				HAVING COUNT(DISTINCT hw.userid) > 1
-			) AS subquery
-		"));
-
 		echo '<div class="row" style="display: flex; justify-content: center;">';
 		printAdminPanel('primary', 'fa fa-laptop fa-5x', $totalMultiUser, 'Hardware with Multiple Users');
 		printAdminPanel('success', 'fa fa-check fa-5x', $approvedCount, 'Approved Shared Devices');
