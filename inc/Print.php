@@ -13,13 +13,20 @@ class P
 		$submittedScoresFull = current($GLOBALS['db']->fetch('SELECT COUNT(*) FROM scores LIMIT 1'));
 		$submittedScores = number_format($submittedScoresFull / 1000000, 2) . "m";
 		*/
-		$totalScoresFullVanilla = current($GLOBALS['db']->fetch('SELECT SUM(playcount) FROM user_stats WHERE mode IN (0, 1, 2, 3)'));
+		$plays = $GLOBALS['db']->fetch('
+		SELECT
+		SUM(IF(mode IN (0, 1, 2, 3), playcount, 0)) AS vanilla,
+		SUM(IF(mode IN (4, 5, 6), playcount, 0)) AS relax,
+		SUM(IF(mode = 8, playcount, 0)) AS autopilot
+		FROM user_stats');
+
+		$totalScoresFullVanilla = $plays['vanilla'];
 		$totalScoresVanilla = number_format($totalScoresFullVanilla / 1000000, 2) . "m";
 
-		$totalScoresFullRelax = current($GLOBALS['db']->fetch('SELECT SUM(playcount) FROM user_stats WHERE mode IN (4, 5, 6)'));
+		$totalScoresFullRelax = $plays['relax'];
 		$totalScoresRelax = number_format($totalScoresFullRelax / 1000000, 2) . "m";
 
-		$totalScoresFullAutopilot = current($GLOBALS['db']->fetch('SELECT SUM(playcount) FROM user_stats WHERE mode = 8'));
+		$totalScoresFullAutopilot = $plays['autopilot'];
 		$totalScoresAutopilot = number_format($totalScoresFullAutopilot / 1000000, 2) . "m";
 
 		/*$totalPPQuery = $GLOBALS['db']->fetch("SELECT SUM(pp) FROM scores WHERE completed = 3 LIMIT 1");
@@ -31,44 +38,13 @@ class P
 
 		// Top scores
 
-		$topPlaysVanilla = $GLOBALS['db']->fetchAll('
-		SELECT
-		users.username, scores.userid, scores.time, scores.score, scores.pp, scores.play_mode, scores.mods, beatmaps.song_name, beatmaps.beatmap_id
-		FROM scores
-	INNER JOIN users ON users.id = scores.userid
-	INNER JOIN beatmaps ON scores.beatmap_md5 = beatmaps.beatmap_md5
-	WHERE
-    	scores.completed = 3 AND
-		users.privileges & 1 AND
-        beatmaps.ranked = 2 AND
-		scores.play_mode = 0
-	ORDER BY scores.pp DESC LIMIT 20');
-
-		$topPlaysRelax = $GLOBALS['db']->fetchAll('
-		SELECT
-		users.username, scores_relax.userid, scores_relax.time, scores_relax.score, scores_relax.pp, scores_relax.play_mode, scores_relax.mods, beatmaps.song_name, beatmaps.beatmap_id
-		FROM scores_relax
-	INNER JOIN users ON users.id = scores_relax.userid
-	INNER JOIN beatmaps ON scores_relax.beatmap_md5 = beatmaps.beatmap_md5
-	WHERE
-		scores_relax.completed = 3 AND
-		users.privileges & 1 AND
-        beatmaps.ranked = 2 AND
-		scores_relax.play_mode = 0
-	ORDER BY scores_relax.pp DESC LIMIT 20');
-
-		$topPlaysAutopilot = $GLOBALS['db']->fetchAll('
-		SELECT
-		users.username, scores_ap.userid, scores_ap.time, scores_ap.score, scores_ap.pp, scores_ap.play_mode, scores_ap.mods, beatmaps.song_name, beatmaps.beatmap_id
-		FROM scores_ap
-	INNER JOIN users ON users.id = scores_ap.userid
-	INNER JOIN beatmaps ON scores_ap.beatmap_md5 = beatmaps.beatmap_md5
-	WHERE
-		scores_ap.completed = 3 AND
-		users.privileges & 1 AND
-		beatmaps.ranked = 2 AND
-		scores_ap.play_mode = 0
-	ORDER BY scores_ap.pp DESC LIMIT 20');
+		// new-cron finds these every 30 minutes. That takes seconds, as most scores with the highest
+		// pp don't belong here.
+		redisConnect();
+		[$topPlaysVanilla, $topPlaysRelax, $topPlaysAutopilot] = array_map(
+			fn($plays) => json_decode($plays ?: '[]', true),
+			$GLOBALS['redis']->mGet(['akatsuki:top_plays:0', 'akatsuki:top_plays:4', 'akatsuki:top_plays:8'])
+		);
 
 		// Top scores within the last 2 weeks
 		//  (Used to find cheaters, usually)
