@@ -131,7 +131,8 @@ try {
 			D::ProcessRankRequest();
 		break;*/
 		case 'savePrivilegeGroup':
-			sessionCheckAdmin(Privileges::AdminManagePrivileges);
+			// Like the page that edits groups: saving one changes every account that has it
+			sessionCheckAdmin(Privileges::AdminCaker);
 			D::savePrivilegeGroup();
 			break;
 		case 'giveDonor':
