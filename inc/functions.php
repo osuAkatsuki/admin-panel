@@ -1361,6 +1361,8 @@ function rapLog($message, $userID = -1, $through = "RAP")
 {
 	if ($userID == -1)
 		$userID = $_SESSION["userid"];
+	// The table can't store other characters, and would silently refuse the whole entry.
+	$message = mb_convert_encoding(mb_convert_encoding($message, "Windows-1252", "UTF-8"), "UTF-8", "Windows-1252");
 	$GLOBALS["db"]->execute("INSERT INTO rap_logs (id, userid, text, datetime, through) VALUES (NULL, ?, ?, ?, ?);", [$userID, $message, time(), $through]);
 }
 
