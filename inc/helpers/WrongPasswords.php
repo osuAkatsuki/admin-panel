@@ -32,11 +32,12 @@ class WrongPasswords
 		$attempt->fingerprint = self::ShortMd5($account . ":" . $passwordMd5);
 
 		// The account comes second, so that a refused address never touches its count
-		$fromAddress = $attempt->Count("akatsuki:wrong_passwords:address:" . self::Network(self::Address()));
-		$mayGoOn = $fromAddress <= self::LIMIT_PER_ADDRESS
+		[$fromAddress, $isNew] = $attempt->Count("akatsuki:wrong_passwords:address:" . self::Network(self::Address()));
+		$mayGoOn = !self::IsFull($fromAddress, self::LIMIT_PER_ADDRESS, $isNew)
 			|| ($fromAddress <= self::LIMIT_PER_KNOWN_ADDRESS && self::IsKnownAddress($userId));
 		if ($mayGoOn) {
-			$mayGoOn = $attempt->Count("akatsuki:wrong_passwords:account:" . $account) <= self::LIMIT_PER_ACCOUNT
+			[$forAccount, $isNew] = $attempt->Count("akatsuki:wrong_passwords:account:" . $account);
+			$mayGoOn = !self::IsFull($forAccount, self::LIMIT_PER_ACCOUNT, $isNew)
 				|| self::IsKnownAddress($userId);
 		}
 		if (!$mayGoOn) {
@@ -54,6 +55,17 @@ class WrongPasswords
 		}
 	}
 
+	/*
+	 * Whether an attempt goes over a limit. Once the limit is reached, every password that isn't counted yet goes over
+	 * it, and so does every one that is: otherwise the answer would tell which passwords somebody tried. The other
+	 * services have the same rule, and test it with the same values.
+	 */
+	public static function IsFull($count, $limit, $isNew)
+	{
+		return $count > $limit || ($count == $limit && !$isNew);
+	}
+
+	// Adds the password to a key. Returns how many there are, and whether it wasn't there yet.
 	private function Count($key)
 	{
 		redisConnect();
@@ -65,7 +77,7 @@ class WrongPasswords
 		if ($added) {
 			$this->addedTo[] = $key;
 		}
-		return $count;
+		return [$count, (bool) $added];
 	}
 
 	private static function IsKnownAddress($userId)
