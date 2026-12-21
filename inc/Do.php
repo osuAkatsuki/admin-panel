@@ -507,6 +507,84 @@ class D
 	}
 
 	/*
+	 * GrantDan
+	 * Gives a mania dan to a user who proved it on another server (ADMIN CP)
+	 */
+	public static function GrantDan()
+	{
+		$userID = (int)($_POST['id'] ?? 0);
+		try {
+			$username = self::usernameForDans($userID);
+			$danName = self::danName((int)($_POST['dan'] ?? 0));
+			$reason = trim($_POST['reason'] ?? '');
+			$proofUrl = trim($_POST['proof'] ?? '');
+			if ($reason === '' || mb_strlen($reason) > 255) {
+				throw new Exception('Write a reason of at most 255 characters.');
+			}
+			if (!preg_match('#^https?://#i', $proofUrl) || strlen($proofUrl) > 512 || !filter_var($proofUrl, FILTER_VALIDATE_URL)) {
+				throw new Exception('Link the proof, with an address that starts with https://.');
+			}
+
+			$granted = $GLOBALS['db']->execute(
+				'INSERT IGNORE INTO dan_grants (user_id, dan_id, granted_by, reason, proof_url) VALUES (?, ?, ?, ?, ?)',
+				[$userID, (int)$_POST['dan'], $_SESSION['userid'], $reason, $proofUrl]
+			);
+			if ($granted->rowCount() !== 1) {
+				throw new Exception("This user was already granted $danName.");
+			}
+
+			postWebhookMessage(sprintf("has granted %s to [%s](https://akatsuki.gg/u/%s).\n\nReason: %s\nProof: %s", $danName, $username, $userID, $reason, $proofUrl));
+			rapLog(sprintf('has granted %s to %s (%s) for: %s (%s)', $danName, $username, $userID, $reason, $proofUrl));
+			redirect("index.php?p=145&id=$userID&s=" . urlencode("Granted $danName!"));
+		} catch (Exception $e) {
+			redirect("index.php?p=145&id=$userID&e=" . urlencode($e->getMessage()));
+		}
+	}
+
+	/*
+	 * RevokeDan
+	 * Takes back a dan that staff gave. Dans that the user earned stay (ADMIN CP)
+	 */
+	public static function RevokeDan()
+	{
+		$userID = (int)($_POST['id'] ?? 0);
+		try {
+			$username = self::usernameForDans($userID);
+			$danName = self::danName((int)($_POST['dan'] ?? 0));
+
+			$revoked = $GLOBALS['db']->execute('DELETE FROM dan_grants WHERE user_id = ? AND dan_id = ?', [$userID, (int)$_POST['dan']]);
+			if ($revoked->rowCount() !== 1) {
+				throw new Exception("This user wasn't granted $danName.");
+			}
+
+			postWebhookMessage(sprintf('has revoked %s from [%s](https://akatsuki.gg/u/%s).', $danName, $username, $userID));
+			rapLog(sprintf('has revoked %s from %s (%s)', $danName, $username, $userID));
+			redirect("index.php?p=145&id=$userID&s=" . urlencode("Revoked $danName!"));
+		} catch (Exception $e) {
+			redirect("index.php?p=145&id=$userID&e=" . urlencode($e->getMessage()));
+		}
+	}
+
+	private static function usernameForDans($userID)
+	{
+		$user = $GLOBALS['db']->fetch('SELECT username FROM users WHERE id = ?', [$userID]);
+		if (!$user) {
+			throw new Exception("That user doesn't exist.");
+		}
+		requireMayActOn($userID);
+		return $user['username'];
+	}
+
+	private static function danName($danID)
+	{
+		$dan = $GLOBALS['db']->fetch('SELECT ladder, name FROM dans WHERE id = ?', [$danID]);
+		if (!$dan) {
+			throw new Exception("That dan doesn't exist.");
+		}
+		return readableDanLadder($dan['ladder']) . ' ' . $dan['name'];
+	}
+
+	/*
 	 * RemoveBadge
 	 * Remove badge function (ADMIN CP)
 	 */

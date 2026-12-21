@@ -106,6 +106,14 @@ try {
 			sessionCheckAdmin(Privileges::AdminManageUsers);
 			D::SaveUserBadges();
 			break;
+		case 'grantDan':
+			sessionCheckAdmin(Privileges::AdminManageBadges);
+			D::GrantDan();
+			break;
+		case 'revokeDan':
+			sessionCheckAdmin(Privileges::AdminManageBadges);
+			D::RevokeDan();
+			break;
 		case 'silenceUser':
 			sessionCheckAdmin(Privileges::AdminSilenceUsers);
 			D::SilenceUser();
