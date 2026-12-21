@@ -486,6 +486,7 @@ class D
 			if (!$user) {
 				throw new Exception("That user doesn't exist.");
 			}
+			requireMayActOn($user["id"]);
 			// delete current badges
 			$GLOBALS["db"]->execute("DELETE FROM user_badges WHERE user = ?", [$user["id"]]);
 			// add badges
@@ -555,6 +556,7 @@ class D
 			if (!$id) {
 				throw new Exception("That user doesn't exist");
 			}
+			requireMayActOn($id);
 			// Calculate silence period length
 			$silenceLength = (int) $_POST['c'] * (int) $_POST['un'];
 			if ($silenceLength > (60 * 60 * 24 * 30)) {
@@ -605,6 +607,7 @@ class D
 			if (!$id) {
 				throw new Exception("That user doesn't exist");
 			}
+			requireMayActOn($id);
 			// Kick that user
 			redisConnect();
 			$GLOBALS["redis"]->publish("peppy:disconnect", json_encode([
@@ -633,6 +636,7 @@ class D
 			if (!isset($_GET['id']) || empty($_GET['id'])) {
 				throw new Exception('Invalid request');
 			}
+			requireMayActOn((int)$_GET['id']);
 			global $INTERNAL_ASSETS_SERVICE_BASE_URL;
 			// Remove the avatar via the assets service
 			$ch = curl_init($INTERNAL_ASSETS_SERVICE_BASE_URL . "/api/v1/users/" . (int) $_GET["id"] . "/avatar");
@@ -697,6 +701,7 @@ class D
 			if (!isset($_GET['provider']) || empty($_GET['provider'])) {
 				throw new Exception('Invalid connection provider');
 			}
+			requireMayActOn((int)$_GET['id']);
 
 			$definitions = self::connectionLinkDefinitions();
 			if (!isset($definitions[$_GET['provider']])) {
@@ -1011,6 +1016,7 @@ class D
 				}
 			}
 
+			rapLog(sprintf("has saved privilege group %s (%d)", $_POST["n"], $privileges));
 			// Fin.
 			redirect("index.php?p=118&s=Saved!");
 		} catch (Exception $e) {
@@ -1350,7 +1356,11 @@ class D
 		try {
 			if (!isset($_GET["id"]) || empty($_GET["id"]))
 				throw new Exception("Invalid user");
-			$userId = $_GET["id"];
+			$userId = (int)$_GET["id"];
+			if ($userId === 999 || $userId === (int)$_SESSION["userid"]) {
+				throw new Exception("This account can't be deleted from here");
+			}
+			requireMayActOn($userId);
 			$userData = $GLOBALS["db"]->fetch("SELECT username, privileges, userpage_allowed FROM users WHERE id = ? LIMIT 1", [$userId]);
 			if (!$userData) {
 				throw new Exception("That user doesn't exist");
@@ -1574,7 +1584,8 @@ class D
 			if (!isset($_GET["id"]) || empty($_GET["id"])) {
 				throw new Exception("Invalid user ID");
 			}
-			$GLOBALS["db"]->execute("DELETE FROM hw_user WHERE userid = ?", [$_GET["id"]]);
+			requireMayActOn((int)$_GET["id"]);
+			$GLOBALS["db"]->execute("DELETE FROM hw_user WHERE userid = ?", [(int)$_GET["id"]]);
 			postWebhookMessage(sprintf("has cleared [%s](https://akatsuki.gg/u/%s)'s **HWID matches**.\n\n> :bust_in_silhouette: [View this user](https://old.akatsuki.gg/index.php?p=103&id=%s) on **Admin Panel**", getUserUsername($_GET["id"]), $_GET["id"], $_GET["id"]));
 			rapLog(sprintf("has cleared %s's HWID matches.", getUserUsername($_GET["id"])));
 			redirect('index.php?p=102&s=HWID matches cleared! Make sure to clear HWID of ONLY the multi-accounts (NOT THE MAIN ACCOUNT), as we don\'t want to lose that data!!');

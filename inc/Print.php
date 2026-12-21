@@ -382,7 +382,7 @@ class P
 			echo '<tr>';
 			echo '<td><p class="text-center">' . $user['id'] . '</p></td>';
 			echo '<td><p class="text-center"><b>' . htmlspecialchars($user['username'] ?? '') . '</b></p></td>';
-			echo '<td><p class="text-center"><span class="label label-' . $groupColor . '">' . $groupText . '</span></p></td>';
+			echo '<td><p class="text-center"><span class="label label-' . htmlspecialchars($groupColor) . '">' . htmlspecialchars($groupText) . '</span></p></td>';
 			echo '<td><p class="text-center"><span class="label label-' . $allowedColor . '">' . $allowedText . '</span></p></td>';
 			echo '<td><p class="text-center">
 			<div class="btn-group-justified">
@@ -895,7 +895,7 @@ class P
 				$selectedGroup = getPrivilegeGroup($userData["privileges"], $groups);
 				foreach ($groups as $group) {
 					$s = ($selectedGroup && $selectedGroup["id"] == $group["id"]) ? "selected" : "";
-					echo "<option value='$group[privileges]' $s>$group[name]</option>";
+					echo "<option value='" . (int)$group["privileges"] . "' $s>" . htmlspecialchars($group["name"]) . "</option>";
 				}
 				echo '</select>
 				</td>
@@ -2042,7 +2042,8 @@ class P
 	{
 		$m = current($GLOBALS['db']->fetch("SELECT value_string FROM system_settings WHERE name = 'website_global_alert'"));
 		if ($m != '') {
-			echo '<div class="alert alert-warning" role="alert"><p align="center">' . $m . '</p></div>';
+			// The websites show it as HTML. Here it's text, so that it can't run in staff's sessions.
+			echo '<div class="alert alert-warning" role="alert"><p align="center">' . htmlspecialchars(strip_tags($m)) . '</p></div>';
 		}
 		self::RestrictedAlert();
 	}
@@ -2056,7 +2057,7 @@ class P
 	{
 		$m = current($GLOBALS['db']->fetch("SELECT value_string FROM system_settings WHERE name = 'website_home_alert'"));
 		if ($m != '') {
-			echo '<div class="alert alert-warning" role="alert"><p align="center">' . $m . '</p></div>';
+			echo '<div class="alert alert-warning" role="alert"><p align="center">' . htmlspecialchars(strip_tags($m)) . '</p></div>';
 		}
 	}
 

@@ -1429,6 +1429,20 @@ function currentUserCanGrantPrivileges($privileges)
 	return ((int)$privileges & ~(int)getUserPrivileges($_SESSION["userid"]) & ~$accountState) === 0;
 }
 
+/*
+ * requireMayActOn
+ * Throws if the logged in staff member may not act on this account. As for bans: only developers may act on accounts
+ * that can manage users.
+ *
+ * @param (int) ($userID) The account to act on.
+ */
+function requireMayActOn($userID)
+{
+	if ((getUserPrivileges((int)$userID) & Privileges::AdminManageUsers) > 0 && !hasPrivilege(Privileges::AdminCaker)) {
+		throw new Exception("You don't have enough permissions to do this to this user");
+	}
+}
+
 function isBanned($userID = -1)
 {
 	return (!hasPrivilege(Privileges::UserPublic, $userID) && !hasPrivilege(Privileges::UserNormal, $userID));
