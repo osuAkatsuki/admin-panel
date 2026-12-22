@@ -1006,6 +1006,7 @@ class P
 							<li class="list-group-item mobile-flex">';
 			if (hasPrivilege(Privileges::AdminManageBadges)) {
 				echo '<a href="index.php?p=110&id=' . $id . '" class="btn btn-success">Edit badges</a>';
+				echo '	<a href="index.php?p=145&id=' . $id . '" class="btn btn-success">Dans</a>';
 			}
 			echo '	<a href="index.php?p=104&id=' . $id . '" class="btn btn-info">Change identity</a>';
 			echo '	<a href="index.php?p=105&id=' . $id . '" class="btn btn-info">Change whitelist</a>';
@@ -1542,6 +1543,95 @@ class P
 		}
 	}
 
+
+	/*
+	 * AdminUserDans
+	 * Prints the mania dans of a user, and the form to grant them one
+	 */
+	public static function AdminUserDans()
+	{
+		$id = (int)($_GET['id'] ?? 0);
+		$user = $GLOBALS['db']->fetch('SELECT username FROM users WHERE id = ?', [$id]);
+		if (!$user) {
+			redirect('index.php?p=102&e=' . urlencode("That user doesn't exist"));
+		}
+		$earnedDans = $GLOBALS['db']->fetchAll('
+			SELECT dans.ladder, dans.name, dan_clears.score_id, dan_clears.created_at
+			FROM dan_clears
+			INNER JOIN scores ON scores.id = dan_clears.score_id
+			INNER JOIN dans ON dans.id = dan_clears.dan_id
+			WHERE dan_clears.user_id = ?
+			ORDER BY dans.ladder, dans.level DESC', [$id]);
+		$grantedDans = $GLOBALS['db']->fetchAll('
+			SELECT dans.id, dans.ladder, dans.name, dan_grants.reason, dan_grants.proof_url,
+				dan_grants.created_at, staff.username AS granted_by
+			FROM dan_grants
+			INNER JOIN dans ON dans.id = dan_grants.dan_id
+			LEFT JOIN users AS staff ON staff.id = dan_grants.granted_by
+			WHERE dan_grants.user_id = ?
+			ORDER BY dans.ladder, dans.level DESC', [$id]);
+		$allDans = $GLOBALS['db']->fetchAll('SELECT id, ladder, name FROM dans ORDER BY ladder, level');
+
+		echo '<div id="wrapper">';
+		printAdminSidebar();
+		echo '<div id="page-content-wrapper">';
+		self::MaintenanceStuff();
+		if (!empty($_GET['s'])) {
+			self::SuccessMessageStaccah($_GET['s']);
+		}
+		if (!empty($_GET['e'])) {
+			self::ExceptionMessageStaccah($_GET['e']);
+		}
+		echo '<p align="center"><font size=5><i class="fa fa-trophy"></i>	Dans of <a href="index.php?p=103&id=' . $id . '">' . htmlspecialchars($user['username']) . '</a></font></p>';
+
+		echo '<table class="table table-striped table-hover table-50-center">
+		<thead><tr><th>Dan</th><th>How they got it</th><th>When</th><th></th></tr></thead><tbody>';
+		foreach ($earnedDans as $dan) {
+			echo '<tr>
+			<td>' . readableDanLadder($dan['ladder']) . ' ' . htmlspecialchars($dan['name']) . '</td>
+			<td>Earned with score ' . $dan['score_id'] . '</td>
+			<td>' . $dan['created_at'] . '</td>
+			<td></td>
+			</tr>';
+		}
+		foreach ($grantedDans as $dan) {
+			echo '<tr>
+			<td>' . readableDanLadder($dan['ladder']) . ' ' . htmlspecialchars($dan['name']) . '</td>
+			<td>Granted by ' . htmlspecialchars($dan['granted_by'] ?? 'a deleted user') . ': ' . htmlspecialchars($dan['reason']) . ' (<a href="' . htmlspecialchars($dan['proof_url']) . '" rel="noopener noreferrer" target="_blank">proof</a>)</td>
+			<td>' . $dan['created_at'] . '</td>
+			<td><form action="submit.php" method="POST">
+				<input name="csrf" type="hidden" value="' . csrfToken() . '">
+				<input name="action" type="hidden" value="revokeDan">
+				<input name="id" type="hidden" value="' . $id . '">
+				<input name="dan" type="hidden" value="' . $dan['id'] . '">
+				<button type="submit" class="btn btn-xs btn-danger">Revoke</button>
+			</form></td>
+			</tr>';
+		}
+		if (!$earnedDans && !$grantedDans) {
+			echo '<tr><td colspan="4" class="text-center">None yet</td></tr>';
+		}
+		echo '</tbody></table>';
+
+		echo '<p align="center"><font size=4>Grant a dan</font></p>
+		<p align="center">For players who proved it on another server. Their profile says that it was verified by staff.</p>
+		<form id="grant-dan" action="submit.php" method="POST">
+		<input name="csrf" type="hidden" value="' . csrfToken() . '">
+		<input name="action" type="hidden" value="grantDan">
+		<input name="id" type="hidden" value="' . $id . '">
+		<table class="table table-striped table-hover table-50-center"><tbody>
+		<tr><td>Dan</td><td><select name="dan" class="selectpicker" data-width="100%">';
+		foreach ($allDans as $dan) {
+			echo '<option value="' . $dan['id'] . '">' . readableDanLadder($dan['ladder']) . ' ' . htmlspecialchars($dan['name']) . '</option>';
+		}
+		echo '</select></td></tr>
+		<tr><td>Reason</td><td><input type="text" name="reason" class="form-control" maxlength="255" required></td></tr>
+		<tr><td>Link to the proof</td><td><input type="url" name="proof" class="form-control" maxlength="512" placeholder="https://" required></td></tr>
+		</tbody></table>
+		<div class="text-center"><button type="submit" class="btn btn-primary">Grant</button></div>
+		</form>';
+		echo '</div>';
+	}
 
 	/*
 	 * AdminBanchoSettings

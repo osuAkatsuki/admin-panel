@@ -153,6 +153,7 @@ function setTitle($p)
 		142 => 'Shared Devices',
 		143 => 'Device Details',
 		144 => 'News',
+		145 => 'Dans',
 	];
 	if (isset($namesRipple[$p])) {
 		return __maketitle('Akatsuki', $namesRipple[$p]);
@@ -362,6 +363,11 @@ function printPage($p)
 		case 144:
 			sessionCheckAdmin(Privileges::AdminManageSettings);
 			P::AdminNews();
+			break;
+
+		case 145:
+			sessionCheckAdmin(Privileges::AdminManageBadges);
+			P::AdminUserDans();
 			break;
 
 			// 404 page
@@ -1355,7 +1361,14 @@ function rapLog($message, $userID = -1, $through = "RAP")
 {
 	if ($userID == -1)
 		$userID = $_SESSION["userid"];
+	// The table can't store other characters, and would silently refuse the whole entry.
+	$message = mb_convert_encoding(mb_convert_encoding($message, "Windows-1252", "UTF-8"), "UTF-8", "Windows-1252");
 	$GLOBALS["db"]->execute("INSERT INTO rap_logs (id, userid, text, datetime, through) VALUES (NULL, ?, ?, ?, ?);", [$userID, $message, time(), $through]);
+}
+
+function readableDanLadder($ladder)
+{
+	return strtoupper(str_replace('_', ' ', $ladder));
 }
 
 function readableRank($rank)
