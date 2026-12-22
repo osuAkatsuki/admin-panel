@@ -927,6 +927,8 @@ class D
 					$modeInts = [4, 5, 6];
 				} else if ($_POST["rx"] == 2) {
 					$modeInts = [8];
+				} else if ($_POST["rx"] == 3) {
+					$modeInts = [0, 1, 2, 3, 4, 5, 6, 8];
 				}
 			} else if ((0 <= $_POST["gm"]) && ($_POST["gm"] <= 3)) { // Single mode
 				if ($_POST["rx"] == 0) {
@@ -941,6 +943,9 @@ class D
 						throw new Exception("Autopilot only supports standard");
 					}
 					$modeInts = [(int) $_POST["gm"] + 8];
+				} else if ($_POST["rx"] == 3) {
+					// Relax has no mania, and autopilot only has standard
+					$modeInts = [[0, 4, 8], [1, 5], [2, 6], [3]][$_POST["gm"]];
 				}
 			}
 			foreach ($modeInts as $modeInt) {
