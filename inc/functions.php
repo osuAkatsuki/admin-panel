@@ -1509,6 +1509,17 @@ function updateBanBancho($userID, $ban)
 	$GLOBALS["redis"]->publish('peppy:' . ($ban ? 'ban' : 'unban'), $userID);
 }
 
+/*
+ * requestPlayerRepair
+ * Asks performance-service to put right what is derived from a player's scores: their best scores,
+ * first places, stats and leaderboard places. Call it after removing scores.
+ */
+function requestPlayerRepair($userID)
+{
+	redisConnect();
+	$GLOBALS["redis"]->sAdd("performance-service:repairs:requested_players", (int) $userID);
+}
+
 function updateSilenceBancho($userID)
 {
 	redisConnect();
