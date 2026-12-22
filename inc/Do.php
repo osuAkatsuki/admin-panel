@@ -961,6 +961,7 @@ class D
 					[$_POST['id'], $modeInt]
 				);
 			}
+			requestPlayerRepair($_POST['id']);
 
 			// RAP log
 			postWebhookMessage(sprintf("has wiped [%s](https://akatsuki.gg/u/%s)'s account.", $username, $_POST["id"]));
@@ -1390,6 +1391,7 @@ class D
 			$GLOBALS["db"]->execute("DELETE FROM scores_relax WHERE userid = ? AND time >= ?", [$_POST["id"], $removeAfter]);
 			$GLOBALS["db"]->execute("DELETE FROM scores_ap WHERE userid = ? AND time >= ?", [$_POST["id"], $removeAfter]);
 			$GLOBALS["db"]->execute("DELETE FROM scores WHERE userid = ? AND time >= ?", [$_POST["id"], $removeAfter]);
+			requestPlayerRepair($_POST["id"]);
 
 			postWebhookMessage(sprintf("has rolled back %s [%s](https://akatsuki.gg/u/%s)'s account.\n\n> :bust_in_silhouette: [View this user](https://old.akatsuki.gg/index.php?p=103&id=%s) on **Admin Panel**", $rollbackString, $username, $_POST["id"], $_POST['id']));
 			rapLog(sprintf("has rolled back %s %s's account", $rollbackString, $username), $_SESSION["userid"]);
