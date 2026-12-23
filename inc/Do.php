@@ -178,9 +178,6 @@ class D
 			// Update country flag if set
 			if (isset($_POST['country']) && countryCodeToReadable($_POST['country']) != 'unknown country' && $oldData["country"] != $_POST['country']) {
 				$GLOBALS['db']->execute('UPDATE users SET country = ? WHERE id = ?', [$_POST['country'], $id]);
-				moveCountryLeaderboards($id, $oldData['country'], $_POST['country']);
-				redisConnect();
-				$GLOBALS["redis"]->publish('api:change_flag', $id);
 
 				postWebhookMessage(sprintf("has changed [%s](https://akatsuki.gg/u/%s)'s flag to :flag_%s:", $oldData["username"], $id, strtolower($_POST['country'])));
 				rapLog(sprintf("has changed %s's flag to %s", $oldData["username"], $_POST['country']));
@@ -224,7 +221,6 @@ class D
 				$banDateTime = time();
 				$newPrivileges = $userData["privileges"] & ~Privileges::UserNormal;
 				$newPrivileges &= ~(Privileges::UserPublic | Privileges::UserPendingVerification);
-				removeFromLeaderboard($_GET['id']);
 			} else {
 				// Unban, set UserNormal and UserPublic bits
 				$banDateTime = 0;
@@ -856,20 +852,6 @@ class D
 				throw new Exception("You don't have enough permissions to wipe this account");
 			}
 
-			if ($_POST["gm"] == -1) { // All modes
-				$modes = ['std', 'taiko', 'ctb', 'mania'];
-			} else { // Single mode
-				if ($_POST["gm"] == 0) {
-					$modes = ['std'];
-				} else if ($_POST["gm"] == 1) {
-					$modes = ['taiko'];
-				} else if ($_POST["gm"] == 2) {
-					$modes = ['ctb'];
-				} else if ($_POST["gm"] == 3) {
-					$modes = ['mania'];
-				}
-			}
-
 			if ($_POST["rx"] == 1) {
 				$scores_table = "scores_relax";
 			} else if ($_POST["rx"] == 2) {
@@ -878,6 +860,7 @@ class D
 				$scores_table = "scores";
 			}
 
+			// Fails before anything is deleted if the repair can't be requested
 			redisConnect();
 
 			// Delete scores
@@ -885,37 +868,23 @@ class D
 
 				if ($_POST["rx"] != 3) {
 					$GLOBALS['db']->execute('DELETE FROM ' . $scores_table . ' WHERE userid = ?', [$_POST['id']]);
-					foreach (range(0, 3) as $i) {
-						$GLOBALS["redis"]->publish("peppy:wipe", $_POST['id'] . ',' . $_POST['rx'] . ',' . $i);
-					}
 				} else {
 					$dt = ['scores', 'scores_relax', 'scores_ap'];
 					foreach ($dt as $st) {
 						$GLOBALS['db']->execute('DELETE FROM ' . $st . ' WHERE userid = ?', [$_POST['id']]);
-						foreach (range(0, 3) as $i) {
-							foreach ([0, 1, 2] as $m) {
-								$GLOBALS["redis"]->publish("peppy:wipe", $_POST['id'] . ',' . $m . ',' . $i);
-							}
-						}
 					}
 				}
 			} else {
 				if ($_POST["rx"] == 3) {
 					$dt = ['scores', 'scores_relax', 'scores_ap'];
-					$ms = [0, 1, 2];
 				} else {
 					$dt = [$scores_table];
-					$ms = [$_POST["rx"]];
 				}
 
 				foreach ($dt as $st) {
 					// TODO: we should not be hard deleting scores, but either marking them as "inactive"
 					// or moving them to another table (e.g. insert into select * from ...)
 					$GLOBALS['db']->execute('DELETE FROM ' . $st . ' WHERE userid = ? AND play_mode = ?', [$_POST['id'], $_POST["gm"]]);
-				}
-
-				foreach ($ms as $m) {
-					$GLOBALS["redis"]->publish("peppy:wipe", $_POST['id'] . ',' . $m . ',' . $_POST['gm']);
 				}
 			}
 
@@ -953,14 +922,11 @@ class D
 					'
 					UPDATE user_stats
 					   SET max_combo = 0,
-					       ranked_score = 0,
 					       total_score = 0,
 					       replays_watched = 0,
 					       playcount = 0,
-					       avg_accuracy = 0.0,
 					       total_hits = 0,
-						   level = 0,
-						   pp = 0
+						   level = 0
 					 WHERE user_id = ?
 					   AND mode = ?',
 					[$_POST['id'], $modeInt]
@@ -1139,9 +1105,7 @@ class D
 
 				$GLOBALS['db']->execute('UPDATE users SET privileges = ?, ban_datetime = ? WHERE id = ? LIMIT 1', [$newPrivileges, $banDateTime, $_POST['id']]);
 
-				// Remove from cache & redis leaderboards
 				updateBanBancho($_POST["id"], true);
-				removeFromLeaderboard($_POST['id']);
 
 				appendNotes($_POST['id'], $_SESSION["username"] . ' (' . $_SESSION["userid"] . ') restricted for: ' . $_POST['reason']);
 
@@ -1154,7 +1118,6 @@ class D
 
 				$GLOBALS['db']->execute('UPDATE users SET privileges = ?, ban_datetime = ? WHERE id = ? LIMIT 1', [$newPrivileges, $banDateTime, $_POST['id']]);
 
-				// Re-add to cache leaderboards
 				updateBanBancho($_POST["id"], false);
 
 				appendNotes($_POST['id'], $_SESSION["username"] . ' (' . $_SESSION["userid"] . ') unrestricted for: ' . $_POST['reason']);
@@ -1205,7 +1168,6 @@ class D
 				$banDateTime = time();
 				$newPrivileges = $userData["privileges"] | Privileges::UserNormal;
 				$newPrivileges &= ~(Privileges::UserPublic | Privileges::UserPendingVerification);
-				removeFromLeaderboard($_GET['id']);
 			} else {
 				// Remove restrictions, set both UserPublic and UserNormal
 				$banDateTime = 0;
@@ -1266,9 +1228,7 @@ class D
 
 				$GLOBALS['db']->execute('UPDATE users SET privileges = ?, ban_datetime = ? WHERE id = ?', [$newPrivileges, $banDateTime, $_POST['id']]);
 
-				// Remove from cache & redis leaderboards
 				updateBanBancho($_POST["id"], true);
-				removeFromLeaderboard($_POST['id']);
 
 				appendNotes($_POST['id'], $_SESSION["username"] . ' (' . $_SESSION["userid"] . ') banned for: ' . $_POST['reason']);
 

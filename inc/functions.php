@@ -1546,40 +1546,6 @@ function appendNotes($userID, $notes, $addNl = true, $addTimestamp = true)
 	$GLOBALS["db"]->execute("UPDATE users SET notes=CONCAT(COALESCE(notes, ''), ?) WHERE id = ?", [$fullNote, $userID]);
 }
 
-function moveCountryLeaderboards($userID, $oldCountry, $newCountry)
-{
-	redisConnect();
-	foreach ([
-		"leaderboard" => ["std", "taiko", "ctb", "mania"],
-		"relaxboard" => ["std", "taiko", "ctb"],
-		"autoboard" => ["std"],
-	] as $lb_key => $modes) {
-		foreach ($modes as $mode) {
-			$oldKey = "ripple:".$lb_key.":".$mode.":".strtolower($oldCountry);
-			$score = $GLOBALS["redis"]->zscore($oldKey, $userID);
-			if ($score === false) {
-				continue;
-			}
-			$GLOBALS["redis"]->zrem($oldKey, $userID);
-
-			$newKey = "ripple:".$lb_key.":".$mode.":".strtolower($newCountry);
-			$GLOBALS["redis"]->zadd($newKey, $score, $userID);
-		}
-	}
-}
-
-function removeFromLeaderboard($userID)
-{
-	redisConnect();
-	$country = strtolower($GLOBALS["db"]->fetch("SELECT country FROM users WHERE id = ?", [$userID])["country"]);
-	foreach (["std", "taiko", "ctb", "mania"] as $key => $value) {
-		$GLOBALS["redis"]->zrem("ripple:leaderboard:" . $value, $userID);
-		if (strlen($country) > 0 && $country != "xx") {
-			$GLOBALS["redis"]->zrem("ripple:leaderboard:" . $value . ":" . $country, $userID);
-		}
-	}
-}
-
 function generateCsrfToken()
 {
 	return bin2hex(openssl_random_pseudo_bytes(32));
