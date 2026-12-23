@@ -860,6 +860,9 @@ class D
 				$scores_table = "scores";
 			}
 
+			// Fails before anything is deleted if the repair can't be requested
+			redisConnect();
+
 			// Delete scores
 			if ($_POST["gm"] == -1) {
 
