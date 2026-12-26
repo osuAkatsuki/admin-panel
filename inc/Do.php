@@ -371,12 +371,14 @@ class D
 			}
 
 			$GLOBALS['db']->execute('UPDATE users SET whitelist = ? WHERE id = ?', [$_POST['newwhitelist'], $_POST["id"]]);
+			// MySQL may store another value than the posted one, such as 1 for "0.5", so log what it stored
+			$newWhitelist = $GLOBALS["db"]->fetch("SELECT whitelist FROM users WHERE id = ? LIMIT 1", [$_POST["id"]])["whitelist"];
 
 			$oldWhitelistName = getWhitelist($userData["whitelist"]) ?: "None";
-			$newWhitelistName = getWhitelist($_POST["newwhitelist"]) ?: "None";
+			$newWhitelistName = getWhitelist($newWhitelist) ?: "None";
 
 			// log this whitelist change to the users rap notes
-			appendNotes($_POST["id"], sprintf("Whitelist change: %s -> %s by %s", $oldWhitelistName, $newWhitelistName, $_SESSION["username"]));
+			appendNotes($_POST["id"], sprintf("Whitelist change: %s -> %s by %s (%s)", $oldWhitelistName, $newWhitelistName, $_SESSION["username"], $_SESSION["userid"]));
 
 			// rap log
 			postWebhookMessage(sprintf("has changed %s's whitelist from %s to %s.\n\n> :bust_in_silhouette: [View this user](https://old.akatsuki.gg/index.php?p=103&id=%s) on **Admin Panel**", $userData["username"], $oldWhitelistName, $newWhitelistName, $_POST["id"]));
