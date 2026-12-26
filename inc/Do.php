@@ -357,12 +357,11 @@ class D
 				throw new Exception('Nice troll.');
 			}
 			// Check if we can edit this user
-			$privileges = $GLOBALS["db"]->fetch("SELECT privileges FROM users WHERE id = ? LIMIT 1", [$_POST["id"]]);
-			if (!$privileges) {
+			$userData = $GLOBALS["db"]->fetch("SELECT username, privileges, whitelist FROM users WHERE id = ? LIMIT 1", [$_POST["id"]]);
+			if (!$userData) {
 				throw new Exception("User doesn't exist");
 			}
-			$privileges = current($privileges);
-			if ((($privileges & Privileges::AdminManageUsers) > 0) && !hasPrivilege(Privileges::AdminCaker)) {
+			if ((($userData["privileges"] & Privileges::AdminManageUsers) > 0) && !hasPrivilege(Privileges::AdminCaker)) {
 				throw new Exception("You don't have enough permissions to edit this user");
 			}
 
@@ -372,13 +371,18 @@ class D
 			}
 
 			$GLOBALS['db']->execute('UPDATE users SET whitelist = ? WHERE id = ?', [$_POST['newwhitelist'], $_POST["id"]]);
+			// MySQL may store another value than the posted one, such as 1 for "0.5", so log what it stored
+			$newWhitelist = $GLOBALS["db"]->fetch("SELECT whitelist FROM users WHERE id = ? LIMIT 1", [$_POST["id"]])["whitelist"];
+
+			$oldWhitelistName = getWhitelist($userData["whitelist"]) ?: "None";
+			$newWhitelistName = getWhitelist($newWhitelist) ?: "None";
 
 			// log this whitelist change to the users rap notes
-			appendNotes($_POST["id"], sprintf("Whitelist change: '%s' -> '%s'", $_SESSION['whitelist'], $_POST['newwhitelist']));
+			appendNotes($_POST["id"], sprintf("Whitelist change: %s -> %s by %s (%s)", $oldWhitelistName, $newWhitelistName, $_SESSION["username"], $_SESSION["userid"]));
 
 			// rap log
-			postWebhookMessage(sprintf("has changed %s's whitelist to %s.\n\n> :bust_in_silhouette: [View this user](https://old.akatsuki.gg/index.php?p=103&id=%s) on **Admin Panel**", $_SESSION['username'], $_POST['newwhitelist'], $_POST["id"]));
-			rapLog(sprintf("has changed %s's whitelist to %s", $_SESSION['username'], $_POST["newwhitelist"]));
+			postWebhookMessage(sprintf("has changed %s's whitelist from %s to %s.\n\n> :bust_in_silhouette: [View this user](https://old.akatsuki.gg/index.php?p=103&id=%s) on **Admin Panel**", $userData["username"], $oldWhitelistName, $newWhitelistName, $_POST["id"]));
+			rapLog(sprintf("has changed %s's whitelist from %s to %s", $userData["username"], $oldWhitelistName, $newWhitelistName));
 			// Done, redirect to success page
 			redirect('index.php?p=102&s=User whitelist changed! It might take a while to change the whitelist if the user is online on Bancho.');
 		} catch (Exception $e) {
