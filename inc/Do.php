@@ -1940,6 +1940,8 @@ class D
 				throw new Exception('A clan with this name or tag already exists');
 			}
 
+			$oldIcon = $GLOBALS['db']->fetch('SELECT icon FROM clans WHERE id = ? LIMIT 1', [$clanId])['icon'] ?? '';
+
 			// Update clan
 			$GLOBALS['db']->execute('UPDATE clans SET name = ?, tag = ?, description = ?, icon = ?, background = ?, status = ? WHERE id = ? LIMIT 1',
 				[$name, $tag, $description, $icon, $background, $status, $clanId]);
@@ -1948,6 +1950,10 @@ class D
 			$clan = $GLOBALS['db']->fetch('SELECT name FROM clans WHERE id = ? LIMIT 1', [$clanId]);
 			postWebhookMessage("has updated clan **{$clan['name']}**.\n\n> :gear: Visit [Clans Management](https://old.akatsuki.gg/index.php?p=140) page on **Admin Panel**");
 			rapLog("has updated clan {$clan['name']}");
+			// The database has a space where there's no icon.
+			if (trim($icon) !== trim($oldIcon)) {
+				rapLog(trim($icon) === '' ? "has removed the icon of clan {$clan['name']}" : "has changed the icon of clan {$clan['name']}");
+			}
 
 			redirect('index.php?p=141&id=' . $clanId . '&s=Clan updated successfully!');
 		} catch (Exception $e) {
