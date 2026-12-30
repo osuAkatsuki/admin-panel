@@ -1982,13 +1982,13 @@ class D
 			// Delete the clan
 			$GLOBALS['db']->execute('DELETE FROM clans WHERE id = ? LIMIT 1', [$clanId]);
 
-			foreach ($members as $member) {
-				announceClanChange($member['id']);
-			}
-
 			// RAP log
 			postWebhookMessage("has deleted clan **{$clan['name']}** and removed all members.\n\n> :gear: Visit [Clans Management](https://old.akatsuki.gg/index.php?p=140) page on **Admin Panel**");
 			rapLog("has deleted clan {$clan['name']} and removed all members");
+
+			foreach ($members as $member) {
+				announceClanChange($member['id']);
+			}
 
 			redirect('index.php?p=140&s=Clan deleted successfully!');
 		} catch (Exception $e) {
@@ -2074,11 +2074,12 @@ class D
 
 			// Remove user from clan
 			$GLOBALS['db']->execute('UPDATE users SET clan_id = 0 WHERE id = ? LIMIT 1', [$userId]);
-			announceClanChange($userId);
 
 			// RAP log
 			postWebhookMessage("has kicked **{$user['username']}** from clan **{$clan['name']}**.\n\n> :gear: Visit [Clans Management](https://old.akatsuki.gg/index.php?p=140) page on **Admin Panel**");
 			rapLog("has kicked {$user['username']} from clan {$clan['name']}");
+
+			announceClanChange($userId);
 
 			redirect('index.php?p=141&id=' . $clanId . '&s=Member kicked successfully!');
 		} catch (Exception $e) {
