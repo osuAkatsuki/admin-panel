@@ -1922,8 +1922,6 @@ class D
 			$name = $_POST['name'] ?? '';
 			$tag = $_POST['tag'] ?? '';
 			$description = $_POST['description'] ?? '';
-			$icon = $_POST['icon'] ?? '';
-			$background = $_POST['background'] ?? '';
 			$status = (int)($_POST['status'] ?? 2);
 
 			// Validate required fields
@@ -1941,8 +1939,8 @@ class D
 			}
 
 			// Update clan
-			$GLOBALS['db']->execute('UPDATE clans SET name = ?, tag = ?, description = ?, icon = ?, background = ?, status = ? WHERE id = ? LIMIT 1',
-				[$name, $tag, $description, $icon, $background, $status, $clanId]);
+			$GLOBALS['db']->execute('UPDATE clans SET name = ?, tag = ?, description = ?, status = ? WHERE id = ? LIMIT 1',
+				[$name, $tag, $description, $status, $clanId]);
 
 			// RAP log
 			$clan = $GLOBALS['db']->fetch('SELECT name FROM clans WHERE id = ? LIMIT 1', [$clanId]);
@@ -1952,6 +1950,46 @@ class D
 			redirect('index.php?p=141&id=' . $clanId . '&s=Clan updated successfully!');
 		} catch (Exception $e) {
 			redirect('index.php?p=141&id=' . ($clanId ?? '') . '&e=' . $e->getMessage());
+		}
+	}
+
+	/*
+	 * RemoveClanPicture
+	 * Remove a clan's icon or background, and the ones from before it (ADMIN CP)
+	 */
+	public static function RemoveClanPicture()
+	{
+		$clanId = (int)($_POST['id'] ?? 0);
+		try {
+			$picture = $_POST['picture'] ?? '';
+			if (!in_array($picture, ['icon', 'background'], true)) {
+				throw new Exception('Invalid request');
+			}
+			$clan = $GLOBALS['db']->fetch('SELECT name FROM clans WHERE id = ? LIMIT 1', [$clanId]);
+			if (!$clan) {
+				throw new Exception('Clan not found');
+			}
+
+			global $INTERNAL_ASSETS_SERVICE_BASE_URL;
+			$ch = curl_init("$INTERNAL_ASSETS_SERVICE_BASE_URL/api/v1/clans/$clanId/$picture");
+			curl_setopt_array($ch, [
+				CURLOPT_CUSTOMREQUEST => "DELETE",
+				CURLOPT_HTTPHEADER => ["X-Api-Key: " . ASSETS_SERVICE_API_KEY],
+				CURLOPT_RETURNTRANSFER => true,
+				CURLOPT_TIMEOUT => 5,
+			]);
+			curl_exec($ch);
+			$status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+			if ($status !== 204) {
+				throw new Exception("Failed to remove the $picture (assets service returned HTTP $status)");
+			}
+
+			postWebhookMessage("has removed the $picture of clan **{$clan['name']}**.\n\n> :gear: Visit [Clans Management](https://old.akatsuki.gg/index.php?p=140) page on **Admin Panel**");
+			rapLog("has removed the $picture of clan {$clan['name']}");
+
+			redirect("index.php?p=141&id=$clanId&s=Removed the $picture!");
+		} catch (Exception $e) {
+			redirect("index.php?p=141&id=$clanId&e=" . $e->getMessage());
 		}
 	}
 

@@ -236,6 +236,10 @@ try {
 			sessionCheckAdmin(Privileges::AdminManageUsers);
 			D::SaveClan();
 			break;
+		case 'removeClanPicture':
+			sessionCheckAdmin(Privileges::AdminManageUsers);
+			D::RemoveClanPicture();
+			break;
 		case 'deleteClan':
 			sessionCheckAdmin(Privileges::AdminManageUsers);
 			D::DeleteClan();
