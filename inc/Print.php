@@ -3621,6 +3621,21 @@ class P
 		}
 	}
 
+	private static function clanPicture($clanId, $picture, $uploadId, $size)
+	{
+		if ($uploadId === null) {
+			return '<p class="text-muted">This clan has no ' . $picture . '.</p>';
+		}
+		return '<form action="submit.php" method="POST">
+			<input name="csrf" type="hidden" value="' . csrfToken() . '">
+			<input name="action" value="removeClanPicture" hidden>
+			<input name="id" type="hidden" value="' . $clanId . '">
+			<input name="picture" type="hidden" value="' . $picture . '">
+			<p><img src="https://media.akatsuki.gg/uploads/' . htmlspecialchars($uploadId) . '/' . $size . '.webp" alt="The clan\'s ' . $picture . '" style="max-width: 100%; max-height: 138px;"></p>
+			<p><button type="submit" class="btn btn-danger btn-sm" onclick="return confirm(\'Remove the ' . $picture . ' of this clan? This also takes down the ones from before it.\')">Remove ' . $picture . '</button></p>
+		</form>';
+	}
+
 	/*
 	 * AdminEditClan
 	 * Prints the admin panel edit clan page
@@ -3694,16 +3709,6 @@ class P
 								</div>
 
 								<div class="form-group">
-									<label>Icon URL</label>
-									<input type="text" name="icon" class="form-control" value="' . htmlspecialchars($clanData['icon']) . '">
-								</div>
-
-								<div class="form-group">
-									<label>Background URL</label>
-									<input type="text" name="background" class="form-control" value="' . htmlspecialchars($clanData['background']) . '">
-								</div>
-
-								<div class="form-group">
 									<label>Status</label>
 									<select name="status" class="form-control">
 										<option value="0"' . ($clanData['status'] == 0 ? ' selected' : '') . '>Inactive</option>
@@ -3714,6 +3719,11 @@ class P
 
 								<button type="submit" class="btn btn-primary">Save Changes</button>
 							</form>
+
+							<hr>
+							<h4><i class="fa fa-picture-o"></i>	Pictures</h4>
+							' . self::clanPicture($clanData['id'], 'icon', $clanData['icon_upload_id'], 256) . '
+							' . self::clanPicture($clanData['id'], 'background', $clanData['background_upload_id'], 1200) . '
 
 							<hr>
 							<h4><i class="fa fa-trash"></i>	Danger Zone</h4>
