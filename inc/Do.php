@@ -1974,6 +1974,8 @@ class D
 				throw new Exception('Clan not found');
 			}
 
+			$members = $GLOBALS['db']->fetchAll('SELECT id FROM users WHERE clan_id = ?', [$clanId]);
+
 			// Remove all users from this clan
 			$GLOBALS['db']->execute('UPDATE users SET clan_id = 0 WHERE clan_id = ?', [$clanId]);
 
@@ -1983,6 +1985,10 @@ class D
 			// RAP log
 			postWebhookMessage("has deleted clan **{$clan['name']}** and removed all members.\n\n> :gear: Visit [Clans Management](https://old.akatsuki.gg/index.php?p=140) page on **Admin Panel**");
 			rapLog("has deleted clan {$clan['name']} and removed all members");
+
+			foreach ($members as $member) {
+				announceClanChange($member['id']);
+			}
 
 			redirect('index.php?p=140&s=Clan deleted successfully!');
 		} catch (Exception $e) {
@@ -2072,6 +2078,8 @@ class D
 			// RAP log
 			postWebhookMessage("has kicked **{$user['username']}** from clan **{$clan['name']}**.\n\n> :gear: Visit [Clans Management](https://old.akatsuki.gg/index.php?p=140) page on **Admin Panel**");
 			rapLog("has kicked {$user['username']} from clan {$clan['name']}");
+
+			announceClanChange($userId);
 
 			redirect('index.php?p=141&id=' . $clanId . '&s=Member kicked successfully!');
 		} catch (Exception $e) {

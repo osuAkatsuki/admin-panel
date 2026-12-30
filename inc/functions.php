@@ -1526,6 +1526,16 @@ function updateSilenceBancho($userID)
 	$GLOBALS["redis"]->publish("peppy:silence", $userID);
 }
 
+/*
+ * announceClanChange
+ * Tells the game server that a player joined or left a clan, so that it opens or closes their clan chat.
+ */
+function announceClanChange($userID)
+{
+	redisConnect();
+	$GLOBALS["redis"]->publish("api:update_user_clan", $userID);
+}
+
 function stripSuccessError($url)
 {
 	$parts = parse_url($url);
