@@ -2277,7 +2277,7 @@ class P
 
 			echo "<tr class='$rowClass'>
 				<td><a href='https://osu.ppy.sh/s/$bsid' target='_blank'>$req[type]/$req[bid]</a></td>
-				<td>$song</td>
+				<td>" . htmlspecialchars($song) . "</td>
 				<td>" . htmlspecialchars($req['username']) . "</td>
 				<td>" . timeDifference(time(), $req["time"]) . "</td>
 				<td>
